@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +28,11 @@ func TestNewCAWritesAUsableAuthorityOnce(t *testing.T) {
 		"PITAIYA_ADMIN_TOKEN": strings.Repeat("a", 32),
 		"PITAIYA_STORE":       "memory",
 	}
-	if _, err := build(func(k string) string { return env[k] }); err != nil {
+	_, closeStore, err := build(context.Background(), func(k string) string { return env[k] })
+	if err != nil {
 		t.Fatal(err)
 	}
+	closeStore()
 	if err := newCA(dir, time.Now()); err == nil {
 		t.Fatal("overwrote an authority")
 	}
@@ -53,7 +56,8 @@ func TestBuildRefusesAnIncompleteConfiguration(t *testing.T) {
 		"no key":            {"PITAIYA_CA_KEY", ""},
 		"short admin token": {"PITAIYA_ADMIN_TOKEN", "short"},
 		"store not chosen":  {"PITAIYA_STORE", ""},
-		"unknown store":     {"PITAIYA_STORE", "postgres"},
+		"unknown store":     {"PITAIYA_STORE", "sqlite"},
+		"memory and a url":  {"DATABASE_URL", "postgres://localhost/x"},
 	} {
 		env := func(k string) string {
 			if k == change[0] {
@@ -61,8 +65,27 @@ func TestBuildRefusesAnIncompleteConfiguration(t *testing.T) {
 			}
 			return good[k]
 		}
-		if _, err := build(env); err == nil {
+		if _, _, err := build(context.Background(), env); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
+	}
+}
+
+func TestBuildUsesTheDatabaseWhenItsURLIsSet(t *testing.T) {
+	dir := t.TempDir()
+	if err := newCA(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	key, _ := os.ReadFile(filepath.Join(dir, "ca.key"))
+	env := map[string]string{
+		"PITAIYA_CA_CERT":     string(cert),
+		"PITAIYA_CA_KEY":      string(key),
+		"PITAIYA_ADMIN_TOKEN": strings.Repeat("a", 32),
+		"DATABASE_URL":        "postgres://nobody@127.0.0.1:1/none?connect_timeout=1",
+	}
+	_, _, err := build(context.Background(), func(k string) string { return env[k] })
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
+		t.Fatalf("got %v", err)
 	}
 }

@@ -4,7 +4,7 @@ Registra as empresas, emite os certificados e as chaves de API dos observers e a
 
 ## Estado
 
-Primeira versão das regras e da API HTTP. **Ainda não pode ir para produção:** o estado fica só em memória e se perde ao reiniciar. Falta o banco (`certdb`, Postgres).
+Primeira versão das regras, da API HTTP e do banco (`certdb`, PostgreSQL). Ainda não foi implantado em lugar nenhum.
 
 ## Rodar localmente
 
@@ -21,15 +21,18 @@ Variáveis de ambiente:
 | `PITAIYA_CA_CERT` | PEM de `ca.crt` |
 | `PITAIYA_CA_KEY` | PEM de `ca.key` (segredo) |
 | `PITAIYA_ADMIN_TOKEN` | token das rotas administrativas, com pelo menos 32 caracteres (segredo) |
-| `PITAIYA_STORE` | `memory`, o único por enquanto |
+| `DATABASE_URL` | conexão do PostgreSQL (segredo). As migrações rodam ao iniciar |
+| `PITAIYA_STORE` | `memory` no lugar do banco, só para desenvolvimento: perde tudo ao reiniciar |
 | `PORT` | opcional, padrão `8080` |
 
-Com elas definidas, `go run .` sobe a API.
+Defina `DATABASE_URL` **ou** `PITAIYA_STORE=memory`, não os dois. Com isso, `go run .` sobe a API.
 
 ## Verificar
 
 ```
 go test ./...
 ```
+
+Os testes do banco só rodam com `PITAIYA_TEST_DATABASE_URL` apontando para um PostgreSQL descartável; cada teste cria e apaga o seu próprio schema. Na CI eles são obrigatórios.
 
 A API está em [docs/api.md](docs/api.md).
