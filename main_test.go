@@ -1,0 +1,68 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestNewCAWritesAUsableAuthorityOnce(t *testing.T) {
+	dir := t.TempDir()
+	if err := newCA(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	cert, err := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := os.ReadFile(filepath.Join(dir, "ca.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{
+		"PITAIYA_CA_CERT":     string(cert),
+		"PITAIYA_CA_KEY":      string(key),
+		"PITAIYA_ADMIN_TOKEN": strings.Repeat("a", 32),
+		"PITAIYA_STORE":       "memory",
+	}
+	if _, err := build(func(k string) string { return env[k] }); err != nil {
+		t.Fatal(err)
+	}
+	if err := newCA(dir, time.Now()); err == nil {
+		t.Fatal("overwrote an authority")
+	}
+}
+
+func TestBuildRefusesAnIncompleteConfiguration(t *testing.T) {
+	dir := t.TempDir()
+	if err := newCA(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	key, _ := os.ReadFile(filepath.Join(dir, "ca.key"))
+	good := map[string]string{
+		"PITAIYA_CA_CERT":     string(cert),
+		"PITAIYA_CA_KEY":      string(key),
+		"PITAIYA_ADMIN_TOKEN": strings.Repeat("a", 32),
+		"PITAIYA_STORE":       "memory",
+	}
+	for name, change := range map[string][2]string{
+		"no certificate":    {"PITAIYA_CA_CERT", ""},
+		"no key":            {"PITAIYA_CA_KEY", ""},
+		"short admin token": {"PITAIYA_ADMIN_TOKEN", "short"},
+		"store not chosen":  {"PITAIYA_STORE", ""},
+		"unknown store":     {"PITAIYA_STORE", "postgres"},
+	} {
+		env := func(k string) string {
+			if k == change[0] {
+				return change[1]
+			}
+			return good[k]
+		}
+		if _, err := build(env); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+	}
+}
