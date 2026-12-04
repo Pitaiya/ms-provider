@@ -11,11 +11,21 @@ Tudo que é autenticação do observer: cadastro de empresas, emissão e renova�
 - **A identidade é definida aqui.** Nada do CSR é copiado além da chave pública. Só ECDSA P-256.
 - **Uma chave de API por instalação**, mostrada uma única vez. Só o hash é guardado.
 - **Token de enrollment de uso único**, válido por 24 horas.
+- **PostgreSQL** (`certdb`), com migrações embutidas em `internal/pgstore/migrations`, aplicadas ao iniciar. Uma migração publicada não é editada.
 - **Certificado de 7 dias**, com renovação sugerida a partir do 5º e sempre com chave nova. Revogar a instalação ou desativar a empresa corta o acesso na hora, porque a verificação consulta o estado.
+
+## Contas de pessoas (decidido em 2026-12-02, não implementado)
+
+- Pessoas entram com e-mail e senha pelo **Firebase Auth**, pelos apps do `twig`.
+- Organizações, membros e papéis (dono e membro; uma pessoa pode estar em várias) ficam aqui, em um módulo separado do que cuida dos observers. A organização é a "empresa" de hoje.
+- O serviço confere o token do Firebase e responde aos outros serviços o que a pessoa pode fazer.
+- As rotas administrativas com token fixo não podem ser chamadas pelo navegador.
+- A API dessas contas será descrita em OpenAPI no `contracts`.
 
 ## Pendências
 
-- Banco (`certdb`, Postgres): implementar `provider.Store`. Até lá, só `memory`.
+- Onde hospedar o PostgreSQL e implantar o serviço; backup do banco.
+- Limpeza dos tokens de enrollment vencidos.
 - Como o `ms-vigilant` verifica as requisições: rota de verificação aqui ou pacote compartilhado. O repo dele ainda não existe; quem cria é a pessoa dona deste repo.
 - Quem cadastra empresas e como o plano pago e seus limites entram.
 - Limite de requisições no enrollment.
@@ -25,4 +35,4 @@ Tudo que é autenticação do observer: cadastro de empresas, emissão e renova�
 
 ## Onde começar
 
-`internal/provider` (regras), `internal/ca` (certificados), `internal/signing` (assinatura, com o vetor em `testdata/`) e `internal/api` (HTTP).
+`internal/provider` (regras), `internal/ca` (certificados), `internal/pgstore` (banco; todo `Store` roda `internal/storetest`), `internal/signing` (assinatura, com o vetor em `testdata/`) e `internal/api` (HTTP).

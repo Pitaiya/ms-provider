@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,12 +17,14 @@ import (
 	"github.com/Pitaiya/ms-provider/internal/api"
 	"github.com/Pitaiya/ms-provider/internal/ca"
 	"github.com/Pitaiya/ms-provider/internal/memstore"
+	"github.com/Pitaiya/ms-provider/internal/pgstore"
 	"github.com/Pitaiya/ms-provider/internal/provider"
 )
 
 const (
 	caLifetime    = 5 * 365 * 24 * time.Hour
 	minAdminToken = 32
+	startTimeout  = 30 * time.Second
 )
 
 func main() {
@@ -38,10 +41,13 @@ func run(args []string) error {
 	if len(args) != 0 {
 		return errors.New("usage: ms-provider [new-ca DIR]")
 	}
-	handler, err := build(os.Getenv)
+	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
+	defer cancel()
+	handler, closeStore, err := build(ctx, os.Getenv)
 	if err != nil {
 		return err
 	}
+	defer closeStore()
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -58,23 +64,39 @@ func run(args []string) error {
 	return server.ListenAndServe()
 }
 
-// build wires the service from the configuration.
-func build(env func(string) string) (http.Handler, error) {
+// build wires the service from the configuration. The returned function
+// releases the store.
+func build(ctx context.Context, env func(string) string) (http.Handler, func(), error) {
 	authority, err := ca.Load([]byte(env("PITAIYA_CA_CERT")), []byte(env("PITAIYA_CA_KEY")))
 	if err != nil {
-		return nil, fmt.Errorf("PITAIYA_CA_CERT and PITAIYA_CA_KEY: %w", err)
+		return nil, nil, fmt.Errorf("PITAIYA_CA_CERT and PITAIYA_CA_KEY: %w", err)
 	}
 	admin := env("PITAIYA_ADMIN_TOKEN")
 	if len(admin) < minAdminToken {
-		return nil, fmt.Errorf("PITAIYA_ADMIN_TOKEN needs at least %d characters", minAdminToken)
+		return nil, nil, fmt.Errorf("PITAIYA_ADMIN_TOKEN needs at least %d characters", minAdminToken)
 	}
-	// The database store does not exist yet. Memory has to be asked for, so
-	// that nobody deploys it by accident.
-	if env("PITAIYA_STORE") != "memory" {
-		return nil, errors.New("PITAIYA_STORE: only \"memory\" exists so far, and it loses everything on restart")
+	store, closeStore, err := openStore(ctx, env)
+	if err != nil {
+		return nil, nil, err
 	}
-	service := provider.New(authority, memstore.New(), time.Now)
-	return api.New(service, admin), nil
+	return api.New(provider.New(authority, store, time.Now), admin), closeStore, nil
+}
+
+// openStore uses the database of DATABASE_URL. Memory has to be asked for, so
+// that nobody loses data by forgetting a variable.
+func openStore(ctx context.Context, env func(string) string) (provider.Store, func(), error) {
+	url, kind := env("DATABASE_URL"), env("PITAIYA_STORE")
+	switch {
+	case url != "" && kind == "":
+		store, err := pgstore.Open(ctx, url)
+		if err != nil {
+			return nil, nil, fmt.Errorf("DATABASE_URL: %w", err)
+		}
+		return store, store.Close, nil
+	case url == "" && kind == "memory":
+		return memstore.New(), func() {}, nil
+	}
+	return nil, nil, errors.New("set either DATABASE_URL, or PITAIYA_STORE=memory, which loses everything on restart")
 }
 
 // newCA writes ca.crt and ca.key into dir, never over existing files. The key
