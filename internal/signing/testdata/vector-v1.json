@@ -1,0 +1,10 @@
+{
+  "Pitaiya-Api-Key": "example-api-key-not-real-0000000000",
+  "Pitaiya-Certificate": "MIHrMIGToAMCAQICAQEwCgYIKoZIzj0EAwIwADAeFw0yNjEyMDIxMDAwMDBaFw0yNjEyMTIxMDAwMDBaMAAwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQwb43M+gqYHxepQEwZABAo/ONyisLi97rZNv3g5hjcX7zpkvTXG62NguL6IYWe/EBn5K9sVu43ZzERjsArkeqLMAoGCCqGSM49BAMCA0cAMEQCIHHCPn3F65RKnQAozn4oDKEq7M/LYCRz3rsGvjsu/z0zAiBk5GwfDUfCjeImQSdd9ahSAAOIn8DKbDMK2UmONAfY6Q==",
+  "Pitaiya-Signature": "MEYCIQCx+NXXKv7xaABaFA+sm+Mf+3gm62Sf1UtHdhbnC/jNZwIhALohRpg/YN0vruk1P6im8p4qid/eYxBW+iG4gZeJ8pTk",
+  "Pitaiya-Timestamp": "2026-12-02T10:00:00Z",
+  "audience": "ms-vigilant",
+  "body": "{\"schema_version\":1}",
+  "method": "POST",
+  "target": "/v1/batches"
+}

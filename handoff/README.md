@@ -1,0 +1,28 @@
+# Handoff do ms-provider
+
+## Escopo
+
+Tudo que é autenticação do observer: cadastro de empresas, emissão e renovação de certificados, chaves de API, revogação e verificação das requisições. Também vai distribuir o observer (manifesto de instalação com o token de enrollment).
+
+## Decisões
+
+- **Assinatura por requisição, sem mTLS** (2026-12-02): o Render e a Cloudflare encerram o TLS antes da aplicação. Formato no contrato `request-signature`.
+- **Autoridade certificadora própria.** A chave da CA vem de variável de ambiente (gerenciador de segredos), nunca do banco nem do repositório.
+- **A identidade é definida aqui.** Nada do CSR é copiado além da chave pública. Só ECDSA P-256.
+- **Uma chave de API por instalação**, mostrada uma única vez. Só o hash é guardado.
+- **Token de enrollment de uso único**, válido por 24 horas.
+- **Certificado de 7 dias**, com renovação sugerida a partir do 5º e sempre com chave nova. Revogar a instalação ou desativar a empresa corta o acesso na hora, porque a verificação consulta o estado.
+
+## Pendências
+
+- Banco (`certdb`, Postgres): implementar `provider.Store`. Até lá, só `memory`.
+- Como o `ms-vigilant` verifica as requisições: rota de verificação aqui ou pacote compartilhado. O repo dele ainda não existe; quem cria é a pessoa dona deste repo.
+- Quem cadastra empresas e como o plano pago e seus limites entram.
+- Limite de requisições no enrollment.
+- Manifesto de instalação do observer.
+- Rotação da CA.
+- Os prazos acima são propostas.
+
+## Onde começar
+
+`internal/provider` (regras), `internal/ca` (certificados), `internal/signing` (assinatura, com o vetor em `testdata/`) e `internal/api` (HTTP).

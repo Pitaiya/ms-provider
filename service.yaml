@@ -1,0 +1,9 @@
+schema_version: 1
+id: ms-provider
+kind: service
+stack:
+  - go
+interfaces:
+  - name: ms-provider-api
+    protocol: http
+dependencies: []
