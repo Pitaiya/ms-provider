@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/Pitaiya/ms-provider/internal/accounts"
 	"github.com/Pitaiya/ms-provider/internal/provider"
 )
 
@@ -17,6 +18,8 @@ type Store struct {
 	companies     map[string]provider.Company
 	enrollments   map[[32]byte]provider.Enrollment
 	installations map[string]provider.Installation
+	members       map[string]map[string]accounts.Membership
+	invitations   map[[32]byte]accounts.Invitation
 }
 
 var _ provider.Store = (*Store)(nil)
@@ -27,6 +30,8 @@ func New() *Store {
 		companies:     map[string]provider.Company{},
 		enrollments:   map[[32]byte]provider.Enrollment{},
 		installations: map[string]provider.Installation{},
+		members:       map[string]map[string]accounts.Membership{},
+		invitations:   map[[32]byte]accounts.Invitation{},
 	}
 }
 

@@ -1,6 +1,6 @@
 # ms-provider
 
-Registra as empresas, emite os certificados e as chaves de API dos observers e autentica as requisições deles.
+Registra as empresas e as pessoas delas, emite os certificados e as chaves de API dos observers e autentica as requisições deles.
 
 ## Estado
 
@@ -23,6 +23,8 @@ Variáveis de ambiente:
 | `PITAIYA_ADMIN_TOKEN` | token das rotas administrativas, com pelo menos 32 caracteres (segredo) |
 | `DATABASE_URL` | conexão do PostgreSQL (segredo). As migrações rodam ao iniciar |
 | `PITAIYA_STORE` | `memory` no lugar do banco, só para desenvolvimento: perde tudo ao reiniciar |
+| `PITAIYA_FIREBASE_PROJECT` | id do projeto no Firebase. Sem ele, as rotas das pessoas não existem |
+| `PITAIYA_WEB_ORIGINS` | origens, separadas por vírgula, que podem chamar as rotas das pessoas pelo navegador |
 | `PORT` | opcional, padrão `8080` |
 
 Defina `DATABASE_URL` **ou** `PITAIYA_STORE=memory`, não os dois. Com isso, `go run .` sobe a API.

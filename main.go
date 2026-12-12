@@ -10,12 +10,16 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/Pitaiya/ms-provider/internal/accounts"
 	"github.com/Pitaiya/ms-provider/internal/api"
 	"github.com/Pitaiya/ms-provider/internal/ca"
+	"github.com/Pitaiya/ms-provider/internal/firebase"
 	"github.com/Pitaiya/ms-provider/internal/memstore"
 	"github.com/Pitaiya/ms-provider/internal/pgstore"
 	"github.com/Pitaiya/ms-provider/internal/provider"
@@ -79,21 +83,54 @@ func build(ctx context.Context, env func(string) string) (http.Handler, func(), 
 	if err != nil {
 		return nil, nil, err
 	}
-	return api.New(provider.New(authority, store, time.Now), admin), closeStore, nil
+	options, err := accountOptions(env, store)
+	if err != nil {
+		closeStore()
+		return nil, nil, err
+	}
+	return api.New(provider.New(authority, store, time.Now), admin, options...), closeStore, nil
+}
+
+// accountOptions serves the routes of people when a login project is named.
+func accountOptions(env func(string) string, store accounts.Store) ([]api.Option, error) {
+	project := env("PITAIYA_FIREBASE_PROJECT")
+	if project == "" {
+		return nil, nil
+	}
+	var origins []string
+	for _, origin := range strings.Split(env("PITAIYA_WEB_ORIGINS"), ",") {
+		origin = strings.TrimSpace(origin)
+		if origin == "" {
+			continue
+		}
+		u, err := url.Parse(origin)
+		if err != nil || u.Host == "" || origin != u.Scheme+"://"+u.Host {
+			return nil, fmt.Errorf("PITAIYA_WEB_ORIGINS: %q is not an origin such as https://app.example", origin)
+		}
+		origins = append(origins, origin)
+	}
+	verifier := firebase.NewVerifier(project, firebase.GoogleCertificates, time.Now)
+	return []api.Option{api.WithAccounts(accounts.New(store, time.Now), verifier, origins)}, nil
+}
+
+// stores is what both parts of the service keep, in the same place.
+type stores interface {
+	provider.Store
+	accounts.Store
 }
 
 // openStore uses the database of DATABASE_URL. Memory has to be asked for, so
 // that nobody loses data by forgetting a variable.
-func openStore(ctx context.Context, env func(string) string) (provider.Store, func(), error) {
-	url, kind := env("DATABASE_URL"), env("PITAIYA_STORE")
+func openStore(ctx context.Context, env func(string) string) (stores, func(), error) {
+	database, kind := env("DATABASE_URL"), env("PITAIYA_STORE")
 	switch {
-	case url != "" && kind == "":
-		store, err := pgstore.Open(ctx, url)
+	case database != "" && kind == "":
+		store, err := pgstore.Open(ctx, database)
 		if err != nil {
 			return nil, nil, fmt.Errorf("DATABASE_URL: %w", err)
 		}
 		return store, store.Close, nil
-	case url == "" && kind == "memory":
+	case database == "" && kind == "memory":
 		return memstore.New(), func() {}, nil
 	}
 	return nil, nil, errors.New("set either DATABASE_URL, or PITAIYA_STORE=memory, which loses everything on restart")

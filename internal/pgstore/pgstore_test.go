@@ -107,3 +107,7 @@ func TestAnUnreachableDatabaseFailsToOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestAccounts(t *testing.T) {
+	storetest.RunAccounts(t, func(t *testing.T) storetest.Both { return open(t, emptyDatabase(t)) })
+}
