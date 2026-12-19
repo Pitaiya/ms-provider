@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,5 +88,48 @@ func TestBuildUsesTheDatabaseWhenItsURLIsSet(t *testing.T) {
 	_, _, err := build(context.Background(), func(k string) string { return env[k] })
 	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestAccountsAreServedOnlyWithALoginProject(t *testing.T) {
+	dir := t.TempDir()
+	if err := newCA(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	cert, _ := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	key, _ := os.ReadFile(filepath.Join(dir, "ca.key"))
+	env := map[string]string{
+		"PITAIYA_CA_CERT":     string(cert),
+		"PITAIYA_CA_KEY":      string(key),
+		"PITAIYA_ADMIN_TOKEN": strings.Repeat("a", 32),
+		"PITAIYA_STORE":       "memory",
+	}
+	status := func() int {
+		t.Helper()
+		handler, closeStore, err := build(context.Background(), func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer closeStore()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("OPTIONS", "/v1/organizations", nil)
+		r.Header.Set("Origin", "http://localhost:5173")
+		handler.ServeHTTP(w, r)
+		if w.Code == 204 && w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
+			t.Fatal("origin not allowed")
+		}
+		return w.Code
+	}
+	if got := status(); got != 404 {
+		t.Fatal(got)
+	}
+	env["PITAIYA_FIREBASE_PROJECT"] = "demo"
+	env["PITAIYA_WEB_ORIGINS"] = "https://app.example, http://localhost:5173"
+	if got := status(); got != 204 {
+		t.Fatal(got)
+	}
+	env["PITAIYA_WEB_ORIGINS"] = "*"
+	if _, _, err := build(context.Background(), func(k string) string { return env[k] }); err == nil {
+		t.Fatal("any origin accepted")
 	}
 }

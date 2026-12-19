@@ -35,7 +35,7 @@ type handler struct {
 
 // New returns the HTTP handler. With an empty adminToken every admin route
 // answers 401.
-func New(service *provider.Service, adminToken string) http.Handler {
+func New(service *provider.Service, adminToken string, options ...Option) http.Handler {
 	h := &handler{service: service, admin: adminToken}
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -43,6 +43,9 @@ func New(service *provider.Service, adminToken string) http.Handler {
 	})
 	r.Post("/v1/enrollments", h.enroll)
 	r.Post("/v1/renewals", h.renew)
+	for _, option := range options {
+		option(r)
+	}
 	r.Route("/admin/v1", func(r chi.Router) {
 		r.Use(h.requireAdmin)
 		r.Post("/companies", h.createCompany)
