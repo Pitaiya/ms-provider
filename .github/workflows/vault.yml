@@ -1,0 +1,24 @@
+name: Vault
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The vault can change without a commit, so look once a day too.
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    # A fork has no access to the secrets.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: Pitaiya/.github/.github/workflows/vault-check.yml@main
+    with:
+      project-id: 4b2ef052-4580-44b0-9aa2-b9a32c4fc7ee
+    secrets:
+      INFISICAL_UNIVERSAL_AUTH_CLIENT_ID: ${{ secrets.INFISICAL_UNIVERSAL_AUTH_CLIENT_ID }}
+      INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET: ${{ secrets.INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET }}

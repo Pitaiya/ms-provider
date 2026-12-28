@@ -14,6 +14,8 @@ Tudo que é autenticação do observer: cadastro de empresas, emissão e renova�
 - **PostgreSQL** (`certdb`), com migrações embutidas em `internal/pgstore/migrations`, aplicadas ao iniciar. Uma migração publicada não é editada.
 - **Certificado de 7 dias**, com renovação sugerida a partir do 5º e sempre com chave nova. Revogar a instalação ou desativar a empresa corta o acesso na hora, porque a verificação consulta o estado.
 
+- **Segredos no Infisical**, buscados pelo `entrypoint.sh` quando o container sobe. O `.env.example` é o contrato de nomes: variável nova entra nele e no cofre.
+
 ## Contas de pessoas (decidido em 2026-12-02; organizações, membros e convites implementados)
 
 - Pessoas entram com e-mail e senha pelo **Firebase Auth**, pelos apps do `twig`.

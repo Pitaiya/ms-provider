@@ -27,7 +27,26 @@ Variáveis de ambiente:
 | `PITAIYA_WEB_ORIGINS` | origens, separadas por vírgula, que podem chamar as rotas das pessoas pelo navegador |
 | `PORT` | opcional, padrão `8080` |
 
+O [`.env.example`](.env.example) lista os nomes. Os que estão acima da linha `local` precisam existir no Infisical, em `qa` e `prod`, sem sobra; o workflow `Vault` confere.
+
 Defina `DATABASE_URL` **ou** `PITAIYA_STORE=memory`, não os dois. Com isso, `go run .` sobe a API.
+
+## Container
+
+A imagem busca os segredos no Infisical ao subir quando recebe a identidade de máquina:
+
+| Variável | Conteúdo |
+| --- | --- |
+| `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` | id da identidade de execução |
+| `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET` | segredo da identidade de execução |
+| `INFISICAL_ENV` | `qa` ou `prod` |
+
+Sem a identidade, o container usa as variáveis que recebeu:
+
+```
+docker build -t ms-provider .
+docker run -p 8080:8080 --env-file <arquivo> ms-provider
+```
 
 ## Verificar
 
